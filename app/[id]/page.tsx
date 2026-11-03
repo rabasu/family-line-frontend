@@ -336,7 +336,7 @@ export default async function Page({ params }: { params: { id: string } }) {
 
       {offspring.length > 0 && (
         <section id="family-tree" className="min-w-0 py-6" data-horse-modal-tease data-tease-title="牝系図" data-tease-summary="産駒・子孫の系統図" data-tease-href="#family-tree">
-          <HorseFamilyTree fullTree={<FamilyTreeView horse={horse} />} directTree={<FamilyTreeView horse={withDirectOffspringOnly(horse)} />} />
+          <HorseFamilyTree fullTree={<FamilyTreeView horse={horse} linkRoot={!isRoot} />} directTree={<FamilyTreeView horse={withDirectOffspringOnly(horse)} linkRoot={!isRoot} />} />
         </section>
       )}
 

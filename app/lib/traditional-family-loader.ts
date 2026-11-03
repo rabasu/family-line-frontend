@@ -251,7 +251,19 @@ export type SireOffspring = {
   familyRootId: string
 }
 
-/** sireId → 産駒 id（公開インデックスに載る馬だけ） */
+/**
+ * 産駒から父 id を取る。
+ * 牝祖は sireId を持たず、父は ancestryByPath.s.id に入っている。
+ */
+function linkedSireId(horse: { id?: string; sireId?: string; ancestryByPath?: { s?: { id?: string } } }, rootHorseId: string): string {
+  const direct = String(horse?.sireId || '').trim()
+  if (direct) return direct
+  const id = String(horse?.id || '').trim()
+  if (!id || id !== rootHorseId) return ''
+  return String(horse?.ancestryByPath?.s?.id || '').trim()
+}
+
+/** 父 id → 産駒 id（公開インデックスに載る馬だけ。牝祖は ancestryByPath.s.id） */
 let sireOffspringIndex: Map<string, string[]> | null = null
 
 function getSireOffspringIndex(): Map<string, string[]> {
@@ -277,10 +289,11 @@ function getSireOffspringIndex(): Map<string, string[]> {
       continue
     }
     if (data?.metadata?.isTraditionalFamily !== true) continue
+    const rootHorseId = String(data.metadata?.rootHorseId || '').trim()
 
     for (const horse of data.horses || []) {
       const id = String(horse?.id || '').trim()
-      const sireId = String(horse?.sireId || '').trim()
+      const sireId = linkedSireId(horse, rootHorseId)
       if (!id || !sireId || !published[id]) continue
       const list = map.get(sireId)
       if (list) {
@@ -296,7 +309,8 @@ function getSireOffspringIndex(): Map<string, string[]> {
 }
 
 /**
- * 指定 id を sireId に持つ産駒を、生年順で返す。
+ * 指定 id を父に持つ産駒を、生年順で返す。
+ * 牝祖は sireId の代わりに ancestryByPath.s.id で結ぶ。
  * 牝系ツリーは展開しない（静的生成時にキャッシュを汚さないため）。
  */
 export function findOffspringBySireId(sireId: string): SireOffspring[] {

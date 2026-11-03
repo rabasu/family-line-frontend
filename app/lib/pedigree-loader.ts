@@ -51,6 +51,7 @@ export interface HorseJsonData {
   ancestryByPath?: Record<
     string,
     {
+      id?: string
       name: string
       foaled?: { year?: number; month?: number; day?: number }
       color?: string

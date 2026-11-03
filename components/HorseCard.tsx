@@ -1,8 +1,5 @@
 import { tv } from 'tailwind-variants'
 import { Horse } from '@/types/Horse'
-import { sex as sexes } from '@/types/Horse'
-import { grades } from '@/types/Grade'
-import RaceRecord from '@/types/RaceResult'
 import { formatBreedMark } from '@/lib/breed-mark'
 import { filterHighlightRaces } from '@/lib/race-summary'
 import HorseLink from './HorseLink'
@@ -18,38 +15,31 @@ const summary = tv({
   },
 })
 
-const BaseInfo = (horse: Horse): JSX.Element => {
+const BaseInfo = ({ horse, linkName }: { horse: Horse; linkName: boolean }): JSX.Element => {
   const breedMark = formatBreedMark(horse.breed)
+  const displayName = displayHorseName(horse)
   return (
     <div className="flex flex-wrap items-baseline gap-x-1">
       <span className="inline-flex min-w-0 max-w-full items-baseline gap-x-1">
-        <HorseNameWithPedigree
-          horseId={horse.id}
-          displayName={displayHorseName(horse)}
-          className="min-w-0 text-base md:text-lg"
-        />
-        {breedMark && <span className="shrink-0 text-xs font-medium text-muted">{breedMark}</span>}
+        {linkName ? (
+          <HorseNameWithPedigree horseId={horse.id} displayName={displayName} className="min-w-0 text-base md:text-lg" />
+        ) : (
+          <span className="text-heading min-w-0 text-base font-bold md:text-lg">{displayName}</span>
+        )}
+        {breedMark && <span className="text-muted shrink-0 text-xs font-medium">{breedMark}</span>}
       </span>
       <span className="text-sm">
-        （{horse.foaled.year}） by{' '}
-        <HorseLink
-          name={horse.sire}
-          horseId={horse.sireId}
-          displayName={formatSireDisplayName(horse.sire, horse.sireId)}
-        />
+        （{horse.foaled.year}） by <HorseLink name={horse.sire} horseId={horse.sireId} displayName={formatSireDisplayName(horse.sire, horse.sireId)} />
       </span>
     </div>
   )
 }
 
-function HorseCard(horse: Horse) {
-  const won_races: RaceRecord[] | undefined = horse.raceResults?.filter((record) => record.result === '1')
-  // 勝ち鞍の最高格付け 重賞勝ち鞍がない場合は0
-  const horse_rank = won_races ? Math.max(...won_races.map((record) => grades[record.grade].rank)) : 0
+function HorseCard(horse: Horse, linkName = true) {
   return (
     <div className="horse-card relative w-[40rem] text-sm md:text-base">
       <div className="horse-card-panel">
-        <HorseDetails {...horse} />
+        <HorseDetails horse={horse} linkName={linkName} />
       </div>
     </div>
   )
@@ -57,11 +47,11 @@ function HorseCard(horse: Horse) {
 
 export default HorseCard
 
-const HorseDetails = (horse: Horse) => {
+const HorseDetails = ({ horse, linkName }: { horse: Horse; linkName: boolean }) => {
   const summarized = filterHighlightRaces(horse.raceResults || [], 3)
   return (
     <div className={`${summary({ sex: horse.sex })}`}>
-      <BaseInfo {...horse} />
+      <BaseInfo horse={horse} linkName={linkName} />
       {summarized && <RecordsSummary records={summarized} />}
     </div>
   )
