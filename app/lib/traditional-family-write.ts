@@ -16,13 +16,7 @@ import {
 
 const TRAD_DIR = path.join(process.cwd(), 'app', 'pedigree-traditional')
 const PEDIGREE_DIR = path.join(process.cwd(), 'app', 'pedigree')
-const FAMILY_DIR = path.join(process.cwd(), 'data', 'family')
-const METADATA_PATH = path.join(
-  process.cwd(),
-  'data',
-  'pedigree',
-  'pedigree-metadata.json'
-)
+const METADATA_PATH = path.join(process.cwd(), 'data', 'pedigree', 'pedigree-metadata.json')
 
 export type IdConflict = {
   idTaken: boolean
@@ -35,21 +29,13 @@ export type IdConflict = {
 
 export async function listJsonBasenames(dir: string): Promise<string[]> {
   try {
-    return (await fs.readdir(dir)).filter(
-      (f) => f.endsWith('.json') && !f.includes('.backup')
-    )
+    return (await fs.readdir(dir)).filter((f) => f.endsWith('.json') && !f.includes('.backup'))
   } catch {
     return []
   }
 }
 
-export async function checkTraditionalIdConflict(options: {
-  id: string
-  filename?: string
-  englishName?: string
-  name?: string
-  pedigreeName?: string
-}): Promise<IdConflict> {
+export async function checkTraditionalIdConflict(options: { id: string; filename?: string; englishName?: string; name?: string; pedigreeName?: string }): Promise<IdConflict> {
   const horseId = (options.id || '').trim()
   const filename =
     (options.filename || '').trim() ||
@@ -83,38 +69,6 @@ export async function checkTraditionalIdConflict(options: {
   return result
 }
 
-function originPhrase(importedYear?: string): string {
-  const raw = (importedYear || '').trim()
-  const n = parseInt(raw, 10)
-  if (!Number.isNaN(n) && String(n) === raw) return `${n}年に輸入された基礎牝馬`
-  if (raw.includes('内国産')) return '内国産の基礎牝馬'
-  return '基礎牝馬'
-}
-
-export async function writeFamilyMdx(options: {
-  rootHorseId: string
-  displayName: string
-  importedYear?: string
-}): Promise<{ created: boolean; path: string }> {
-  const mdxPath = path.join(FAMILY_DIR, `${options.rootHorseId}.mdx`)
-  try {
-    await fs.access(mdxPath)
-    return { created: false, path: mdxPath }
-  } catch {
-    // create
-  }
-  const display = options.displayName
-  const content = `---
-title: ${display}系
----
-
-${originPhrase(options.importedYear)}「**${display}**」を牝祖とするファミリーライン。
-`
-  await fs.mkdir(FAMILY_DIR, { recursive: true })
-  await fs.writeFile(mdxPath, content, 'utf-8')
-  return { created: true, path: mdxPath }
-}
-
 async function patchPedigreeMetadata(rootHorseId: string, filename: string) {
   let meta: Record<string, string> = {}
   try {
@@ -127,11 +81,7 @@ async function patchPedigreeMetadata(rootHorseId: string, filename: string) {
   for (const key of Object.keys(meta).sort((a, b) => a.localeCompare(b))) {
     sorted[key] = meta[key]
   }
-  await fs.writeFile(
-    METADATA_PATH,
-    JSON.stringify(sorted, null, 2) + '\n',
-    'utf-8'
-  )
+  await fs.writeFile(METADATA_PATH, JSON.stringify(sorted, null, 2) + '\n', 'utf-8')
 }
 
 export function runNodeScript(scriptRel: string): Promise<{
@@ -153,19 +103,12 @@ export function runNodeScript(scriptRel: string): Promise<{
       stderr += buf.toString('utf8')
     })
     child.on('close', (code) => resolve({ code, stdout, stderr }))
-    child.on('error', (err) =>
-      resolve({ code: 1, stdout: '', stderr: String(err) })
-    )
+    child.on('error', (err) => resolve({ code: 1, stdout: '', stderr: String(err) }))
   })
 }
 
 export async function regeneratePedigreeIndexes(): Promise<string[]> {
-  const scripts = [
-    'scripts/generate-pedigree-metadata.js',
-    'scripts/generate-traditional-family-index.js',
-    'scripts/generate-horse-link-map.js',
-    'scripts/generate-horse-search-index.js',
-  ]
+  const scripts = ['scripts/generate-pedigree-metadata.js', 'scripts/generate-traditional-family-index.js', 'scripts/generate-horse-link-map.js', 'scripts/generate-horse-search-index.js']
   const notes: string[] = []
   for (const script of scripts) {
     const r = await runNodeScript(script)
@@ -176,30 +119,18 @@ export async function regeneratePedigreeIndexes(): Promise<string[]> {
   return notes
 }
 
-export async function createTraditionalFamily(options: {
-  horse: TraditionalOffspringInput
-  ancestryByPath: Record<string, unknown>
-  sireName: string
-  damName: string
-  draft?: boolean
-}): Promise<{
+export async function createTraditionalFamily(options: { horse: TraditionalOffspringInput; ancestryByPath: Record<string, unknown>; sireName: string; damName: string; draft?: boolean }): Promise<{
   filepath: string
   filename: string
   horseId: string
   pedigreeName: string
-  mdxCreated: boolean
   indexNotes: string[]
 }> {
   const horseId = (options.horse.id || '').trim()
   if (!horseId) throw new Error('牝祖の id が必要です')
   const name = (options.horse.name || '').trim()
   const englishName = (options.horse.englishName || '').trim()
-  const pedigreeName = (
-    options.horse.pedigreeName ||
-    name ||
-    englishName ||
-    horseId
-  ).trim()
+  const pedigreeName = (options.horse.pedigreeName || name || englishName || horseId).trim()
 
   const filename = proposeTraditionalFilename({
     id: horseId,
@@ -222,9 +153,7 @@ export async function createTraditionalFamily(options: {
     if (conflict.filenameTaken) {
       bits.push(`ファイル名「${conflict.existingFilename}」が既にあります`)
     }
-    throw new Error(
-      `${bits.join(' / ')}。id を変更してください（ファイル名重複による上書きを防ぐため自動リネームしません）。`
-    )
+    throw new Error(`${bits.join(' / ')}。id を変更してください（ファイル名重複による上書きを防ぐため自動リネームしません）。`)
   }
 
   const horse: Record<string, unknown> = {
@@ -258,6 +187,7 @@ export async function createTraditionalFamily(options: {
     metadata: {
       pedigreeName,
       rootHorseId: horseId,
+      // options.draft は4代血統が未完という意味。公開停止の metadata.draft とは別。
       source: options.draft ? 'manual_draft' : 'manual_correction',
       isTraditionalFamily: true,
       rootAncestrySource: options.draft ? 'manual_draft' : 'manual_correction',
@@ -270,11 +200,6 @@ export async function createTraditionalFamily(options: {
   await fs.writeFile(abs, JSON.stringify(data, null, 2) + '\n', 'utf-8')
   invalidateTraditionalHorseCache()
 
-  const mdx = await writeFamilyMdx({
-    rootHorseId: horseId,
-    displayName: name || pedigreeName,
-    importedYear: options.horse.importedYear,
-  })
   await patchPedigreeMetadata(horseId, filename)
   const indexNotes = await regeneratePedigreeIndexes()
 
@@ -283,7 +208,6 @@ export async function createTraditionalFamily(options: {
     filename,
     horseId,
     pedigreeName,
-    mdxCreated: mdx.created,
     indexNotes,
   }
 }
@@ -320,9 +244,7 @@ export async function snapshotPedigreeHorses(): Promise<{
           horses?: Array<{ id?: string; name?: string }>
         }
         const rootHorseId = String(data.metadata?.rootHorseId || '')
-        const pedigreeName = String(
-          data.metadata?.pedigreeName || filename.replace(/\.json$/, '')
-        )
+        const pedigreeName = String(data.metadata?.pedigreeName || filename.replace(/\.json$/, ''))
         for (const h of data.horses || []) {
           const id = String(h.id || '').trim()
           if (!id) continue

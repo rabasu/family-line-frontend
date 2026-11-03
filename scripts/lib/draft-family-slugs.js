@@ -1,44 +1,30 @@
 /**
- * data/family 配下の MDX frontmatter で draft: true の牝系 slug を収集する。
- * slug は family/ 配下の相対パス（拡張子なし）。
- * 在来牝系 JSON の rootHorseId / traditional-family-index の slug と一致する想定。
+ * 在来牝系 JSON の metadata.draft === true を収集する。
+ * 返す slug は rootHorseId。牝系ごとページ生成・検索・リンクマップから外す。
+ * 馬記事（data/horse）の draft は本文だけの非公開で、ここには含めない。
  */
 
 const fs = require('fs')
 const path = require('path')
-const matter = require('gray-matter')
 
-const FAMILY_MDX_DIR = path.join(__dirname, '../../data/family')
-
-function walkMdxFiles(dir, files = []) {
-  if (!fs.existsSync(dir)) return files
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const fullPath = path.join(dir, entry.name)
-    if (entry.isDirectory()) {
-      walkMdxFiles(fullPath, files)
-    } else if (entry.isFile() && entry.name.endsWith('.mdx')) {
-      files.push(fullPath)
-    }
-  }
-  return files
-}
+const TRADITIONAL_DIR = path.join(__dirname, '../../app/pedigree-traditional')
 
 /**
- * @returns {Set<string>} draft: true の牝系 slug 集合
+ * @returns {Set<string>} draft の rootHorseId
  */
 function getDraftFamilySlugs() {
   const drafts = new Set()
-  const files = walkMdxFiles(FAMILY_MDX_DIR)
+  if (!fs.existsSync(TRADITIONAL_DIR)) return drafts
 
-  for (const filePath of files) {
+  for (const entry of fs.readdirSync(TRADITIONAL_DIR, { withFileTypes: true })) {
+    if (!entry.isFile() || !entry.name.endsWith('.json') || entry.name.includes('.backup')) continue
+    const filePath = path.join(TRADITIONAL_DIR, entry.name)
     try {
-      const content = fs.readFileSync(filePath, 'utf8')
-      const { data } = matter(content)
-      if (data.draft === true) {
-        const rel = path.relative(FAMILY_MDX_DIR, filePath).replace(/\\/g, '/')
-        const slug = rel.replace(/\.mdx$/, '')
-        drafts.add(slug)
-      }
+      const data = JSON.parse(fs.readFileSync(filePath, 'utf8'))
+      if (data?.metadata?.isTraditionalFamily !== true) continue
+      if (data.metadata.draft !== true) continue
+      const rootHorseId = String(data.metadata.rootHorseId || '').trim()
+      if (rootHorseId) drafts.add(rootHorseId)
     } catch (error) {
       console.warn(`⚠ Warning: failed to parse ${filePath}: ${error.message}`)
     }
@@ -47,4 +33,4 @@ function getDraftFamilySlugs() {
   return drafts
 }
 
-module.exports = { getDraftFamilySlugs, FAMILY_MDX_DIR }
+module.exports = { getDraftFamilySlugs, TRADITIONAL_DIR }

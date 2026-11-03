@@ -1,12 +1,23 @@
 /**
- * 馬の解説記事（data/horse）。牝系記事と同じ Markdown 規約。
+ * 馬の解説記事（data/horse）。本文は HorseMarkdown（[[馬名]] → 馬リンク）。
  */
 import fs from 'fs'
 import path from 'path'
 import matter from 'gray-matter'
-import { normalizeFamilyMarkdown } from './family-article'
 
 const HORSE_DIR = path.join(process.cwd(), 'data', 'horse')
+
+/** 旧ブログ JSX の残骸を Markdown に落とす */
+export function normalizeFamilyMarkdown(source: string): string {
+  return source
+    .replace(/<ProfileTable\b[^>]*\/?>/g, '')
+    .replace(/<FamilyTree\b[^>]*\/?>/g, '')
+    .replace(/<HL\s+name=['"]([^'"]+)['"]\s*\/>/g, '[[$1]]')
+    .replace(/<(?:GlossaryLink|GL)\b[^>]*\/?>/g, '')
+    .replace(/^\s*## 概要\s*\n+/, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+}
 
 export type HorseArticle = {
   slug: string

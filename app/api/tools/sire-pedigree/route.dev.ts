@@ -650,7 +650,6 @@ export async function PUT(req: NextRequest) {
           horseId: saved.horseId,
           pedigreeName: saved.pedigreeName,
           ancestryCount: Object.keys(ancestryByPath).length,
-          mdxCreated: saved.mdxCreated,
           familyHref: horseHref(saved.horseId),
           indexNotes: saved.indexNotes,
         })

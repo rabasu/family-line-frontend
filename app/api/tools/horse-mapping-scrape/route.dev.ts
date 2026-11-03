@@ -1,18 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { spawn } from 'child_process'
 import path from 'path'
-import {
-  loadHorseMappingAdd,
-  normalizeMappingRow,
-  rotateAndWriteMappingAdd,
-  type HorseMappingRow,
-} from '@/lib/horse-mapping'
-import {
-  diffPedigreeSnapshots,
-  regeneratePedigreeIndexes,
-  snapshotPedigreeHorses,
-  writeFamilyMdx,
-} from '@/lib/traditional-family-write'
+import { loadHorseMappingAdd, normalizeMappingRow, rotateAndWriteMappingAdd, type HorseMappingRow } from '@/lib/horse-mapping'
+import { diffPedigreeSnapshots, regeneratePedigreeIndexes, snapshotPedigreeHorses } from '@/lib/traditional-family-write'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -23,11 +13,7 @@ function runPythonIntegrator(): Promise<{
   stdout: string
   stderr: string
 }> {
-  const script = path.join(
-    process.cwd(),
-    'scraping',
-    'multi_scraping_integrator.py'
-  )
+  const script = path.join(process.cwd(), 'scraping', 'multi_scraping_integrator.py')
   const python = process.env.PYTHON || 'python'
   return new Promise((resolve) => {
     const child = spawn(python, [script], {
@@ -48,9 +34,7 @@ function runPythonIntegrator(): Promise<{
       stderr += buf.toString('utf8')
     })
     child.on('close', (code) => resolve({ code, stdout, stderr }))
-    child.on('error', (err) =>
-      resolve({ code: 1, stdout: '', stderr: String(err) })
-    )
+    child.on('error', (err) => resolve({ code: 1, stdout: '', stderr: String(err) }))
   })
 }
 
@@ -75,10 +59,7 @@ export async function POST(req: NextRequest) {
       if (row) horses.push(row)
     }
     if (!horses.length) {
-      return NextResponse.json(
-        { error: 'name のある馬を1頭以上入力してください' },
-        { status: 400 }
-      )
+      return NextResponse.json({ error: 'name のある馬を1頭以上入力してください' }, { status: 400 })
     }
     for (const h of horses) {
       if (!h.netkeiba_id && !h.netkeiba_dam_id) {
@@ -97,26 +78,10 @@ export async function POST(req: NextRequest) {
     const after = await snapshotPedigreeHorses()
     const diff = diffPedigreeSnapshots(before, after)
 
-    const mdxNotes: string[] = []
-    for (const fam of diff.createdFamilies) {
-      if (fam.dir !== 'traditional' || !fam.rootHorseId) continue
-      const mdx = await writeFamilyMdx({
-        rootHorseId: fam.rootHorseId,
-        displayName: fam.pedigreeName || fam.rootHorseId,
-      })
-      if (mdx.created) mdxNotes.push(`${fam.rootHorseId}.mdx`)
-    }
-
     const indexNotes = await regeneratePedigreeIndexes()
 
     const names = new Set(horses.map((h) => h.name))
-    const registered = [
-      ...diff.addedHorses.filter((h) => names.has(h.name)),
-      ...[...after.horses.values()].filter(
-        (h) =>
-          names.has(h.name) && !diff.addedHorses.some((a) => a.id === h.id)
-      ),
-    ]
+    const registered = [...diff.addedHorses.filter((h) => names.has(h.name)), ...[...after.horses.values()].filter((h) => names.has(h.name) && !diff.addedHorses.some((a) => a.id === h.id))]
     const seen = new Set<string>()
     const registeredHorses = registered.filter((h) => {
       if (seen.has(h.id)) return false
@@ -132,20 +97,12 @@ export async function POST(req: NextRequest) {
       addCount: rotated.addCount,
       registeredHorses,
       createdFamilies: diff.createdFamilies,
-      updatedFamilies: diff.updatedFamilies.filter(
-        (f) =>
-          !diff.createdFamilies.some(
-            (c) => c.dir === f.dir && c.filename === f.filename
-          )
-      ),
+      updatedFamilies: diff.updatedFamilies.filter((f) => !diff.createdFamilies.some((c) => c.dir === f.dir && c.filename === f.filename)),
       addedHorses: diff.addedHorses,
-      mdxCreated: mdxNotes,
       indexNotes,
       stdoutTail: py.stdout.slice(-4000),
       stderrTail: py.stderr.slice(-4000),
-      error: ok
-        ? undefined
-        : `multi_scraping_integrator が終了コード ${py.code} で失敗しました`,
+      error: ok ? undefined : `multi_scraping_integrator が終了コード ${py.code} で失敗しました`,
     })
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e)

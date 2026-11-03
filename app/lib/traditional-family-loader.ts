@@ -47,6 +47,8 @@ export type HorsePageIndex = {
 export type TraditionalFamily = {
   rootHorseId: string
   pedigreeName: string
+  /** metadata.title。無いときはページ側で「pedigreeName系」 */
+  title?: string
   root: Horse
   /** 牝系ツリー内の全馬（id 引き） */
   byId: Map<string, Horse>
@@ -136,6 +138,7 @@ function readFamilyFile(fileName: string): TraditionalFamily | null {
   return {
     rootHorseId: data.metadata.rootHorseId,
     pedigreeName: data.metadata.pedigreeName || fileName.replace(/\.json$/, ''),
+    title: typeof data.metadata.title === 'string' && data.metadata.title.trim() ? data.metadata.title.trim() : undefined,
     root,
     byId,
     damIdOf,

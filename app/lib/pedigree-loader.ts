@@ -12,9 +12,13 @@ import { newDate } from './utils'
 export interface PedigreeJsonData {
   metadata: {
     pedigreeName: string
+    /** 牝祖ページの見出し。無いときは「pedigreeName系」 */
+    title?: string
     rootHorseId: string
     source: string
     isTraditionalFamily?: boolean
+    /** true の牝系はページ・検索・リンクマップに出さない */
+    draft?: boolean
   }
   horses: HorseJsonData[]
 }
@@ -167,10 +171,7 @@ export function convertHorseRecord(horseData: HorseJsonData): Horse {
   if (horseData.trainer) horse.trainer = horseData.trainer
   if (horseData.jockey) horse.jockey = horseData.jockey
   if (horseData.source) horse.source = horseData.source
-  const commentText = [
-    typeof horseData.comment === 'string' ? horseData.comment : '',
-    typeof horseData.comments === 'string' ? horseData.comments : '',
-  ].find((t) => t.trim())
+  const commentText = [typeof horseData.comment === 'string' ? horseData.comment : '', typeof horseData.comments === 'string' ? horseData.comments : ''].find((t) => t.trim())
   if (commentText) horse.comment = commentText
   if (horseData.importedYear) horse.importedYear = horseData.importedYear
   if (horseData.importedBy) horse.importedBy = horseData.importedBy

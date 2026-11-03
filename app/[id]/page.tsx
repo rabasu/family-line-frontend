@@ -17,7 +17,6 @@ import siteMetadata from '@/data/siteMetadata'
 import type { Horse } from '@/types/Horse'
 import { sex as sexLabel } from '@/types/Horse'
 import { buildFiveGenPedigree } from '@/lib/five-gen-pedigree'
-import { loadFamilyArticle } from '@/lib/family-article'
 import { loadHorseArticle } from '@/lib/horse-article'
 import { horseHref, isReservedRootSlug } from '@/lib/horse-id'
 import { hasGradeWin, hasRaceCareerInfo } from '@/lib/race-summary'
@@ -66,17 +65,12 @@ function subtitleOf(horse: Horse): string {
   return parts.join(' ')
 }
 
-function commentaryFor(horseId: string, isRoot: boolean) {
-  const horseArticle = loadHorseArticle(horseId)
-  if (horseArticle) return horseArticle
-  if (!isRoot) return null
-  const familyArticle = loadFamilyArticle(horseId)
-  if (!familyArticle?.markdown) return null
-  return {
-    summary: familyArticle.summary,
-    markdown: familyArticle.markdown,
-    draft: familyArticle.draft,
-  }
+function commentaryFor(horseId: string) {
+  return loadHorseArticle(horseId)
+}
+
+function familyTitleOf(family: { title?: string; pedigreeName: string }) {
+  return family.title || `${family.pedigreeName}系`
 }
 
 export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
@@ -86,11 +80,9 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
   const { horse, family, entry } = found
   const isRoot = horse.id === family.rootHorseId
   const name = displayNameOf(horse)
-  const familyArticle = isRoot ? loadFamilyArticle(horse.id) : null
-  const article = commentaryFor(horse.id, isRoot)
-  const title = isRoot ? familyArticle?.title || `${family.pedigreeName}系` : name
-  const description =
-    article?.summary || horse.summary || familyArticle?.summary || `${name}（${subtitleOf(horse)}）の血統・戦績・産駒。${family.pedigreeName}系。父${horse.sire || '不詳'}、母${horse.dam || '不詳'}。`
+  const article = commentaryFor(horse.id)
+  const title = isRoot ? familyTitleOf(family) : name
+  const description = article?.summary || horse.summary || `${name}（${subtitleOf(horse)}）の血統・戦績・産駒。${family.pedigreeName}系。父${horse.sire || '不詳'}、母${horse.dam || '不詳'}。`
   const url = `${siteMetadata.siteUrl}${horseHref(params.id)}`
 
   return {
@@ -221,17 +213,16 @@ export default async function Page({ params }: { params: { id: string } }) {
   const { horse, family, entry } = found
   const isRoot = horse.id === family.rootHorseId
   const name = displayNameOf(horse)
-  const familyArticle = isRoot ? loadFamilyArticle(horse.id) : null
-  const familyTitle = familyArticle?.title || `${family.pedigreeName}系`
+  const familyTitle = familyTitleOf(family)
   const damLine = damLineOf(family, horse.id)
   const offspring = horse.children || []
   const sireOffspring = horse.sex === 'male' ? findOffspringBySireId(horse.id) : []
   const gradeWinnerCount = sireOffspring.filter((item) => hasGradeWin(item.horse.raceResults)).length
   const pedigree = await buildFiveGenPedigree(horse.id)
-  const article = commentaryFor(horse.id, isRoot)
+  const article = commentaryFor(horse.id)
   const details = typeof horse.details === 'string' ? horse.details.trim() : ''
   const pageUrl = `${siteMetadata.siteUrl}${horseHref(horse.id)}`
-  const summary = article?.summary || horse.summary || familyArticle?.summary
+  const summary = article?.summary || horse.summary
   const description = summary || `${name}（${subtitleOf(horse)}）の血統・戦績・産駒。${family.pedigreeName}系。`
   const jsonLd = {
     '@context': 'https://schema.org',

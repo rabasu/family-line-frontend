@@ -960,12 +960,7 @@ export default function SirePedigreeEditor() {
       })
       const json = await res.json()
       if (!res.ok) throw new Error(json.error || 'save failed')
-      setStatus(
-        `在来牝系を作成しました（${json.filename} / id=${json.horseId}` +
-          (json.mdxCreated ? ' / MDX 作成' : '') +
-          (json.familyHref ? ` / ${json.familyHref}` : '') +
-          '）。牝系ページは dev 再起動後に確実に出ます。'
-      )
+      setStatus(`在来牝系を作成しました（${json.filename} / id=${json.horseId}` + (json.familyHref ? ` / ${json.familyHref}` : '') + '）。牝系ページは dev 再起動後に確実に出ます。')
       setSubject((prev) => ({ ...prev, id: json.horseId || prev.id }))
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
