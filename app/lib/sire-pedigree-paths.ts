@@ -238,3 +238,59 @@ export function preserveMatchingAncestryIds<T extends { name: string; id?: strin
   }
   return next
 }
+
+type AncestryNodeLike = {
+  name?: string
+  sex?: string
+  foaled?: { year?: number }
+  color?: string
+  breed?: string
+  netkeibaId?: string
+  id?: string
+}
+
+function normAncestryText(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : ''
+}
+
+function ancestryYear(node: AncestryNodeLike | undefined): number | undefined {
+  const year = node?.foaled?.year
+  return typeof year === 'number' && Number.isFinite(year) ? year : undefined
+}
+
+/** 編集画面が書き戻す項目が同じなら、キー順や空の毛色を動かさない */
+export function ancestryNodesEquivalent(previous: AncestryNodeLike, next: AncestryNodeLike): boolean {
+  return (
+    normAncestryText(previous.name) === normAncestryText(next.name) &&
+    normAncestryText(previous.sex) === normAncestryText(next.sex) &&
+    ancestryYear(previous) === ancestryYear(next) &&
+    normAncestryText(previous.color) === normAncestryText(next.color) &&
+    normAncestryText(previous.breed) === normAncestryText(next.breed) &&
+    normAncestryText(previous.netkeibaId) === normAncestryText(next.netkeibaId) &&
+    normAncestryText(previous.id) === normAncestryText(next.id)
+  )
+}
+
+/**
+ * 既存馬の四代を保存するとき、触っていないノードは元のオブジェクトのまま残す。
+ * depth より長いパス（五代目など）は編集画面に無いので、毛色ごと残す。
+ */
+export function mergeAncestryPreservingUntouched<T extends AncestryNodeLike>(previous: Record<string, T> | undefined, next: Record<string, T>, depth = SIRE_PEDIGREE_DEPTH): Record<string, T> {
+  if (!previous) return next
+  const out: Record<string, T> = {}
+  const seen = new Set<string>()
+  for (const [path, node] of Object.entries(previous)) {
+    seen.add(path)
+    if (path.length > depth) {
+      out[path] = node
+      continue
+    }
+    const replacement = next[path]
+    if (!replacement) continue
+    out[path] = ancestryNodesEquivalent(node, replacement) ? node : replacement
+  }
+  for (const [path, node] of Object.entries(next)) {
+    if (!seen.has(path)) out[path] = node
+  }
+  return out
+}

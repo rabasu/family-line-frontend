@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import fs from 'fs/promises'
 import path from 'path'
-import { PedigreePathNodeInput, buildAncestryByPath, preserveMatchingAncestryIds } from '@/lib/sire-pedigree-paths'
+import { PedigreePathNodeInput, buildAncestryByPath, mergeAncestryPreservingUntouched, preserveMatchingAncestryIds } from '@/lib/sire-pedigree-paths'
 import { linkChildrenToRegisteredSire, setChildrenSireNetkeibaId, stripTrailingCountryParen } from '@/lib/sire-manual-missing'
 import { findCatalogEntryById, findSireFileByNetkeibaId } from '@/lib/sire-catalog'
 import {
@@ -440,8 +440,12 @@ type SaveBody = {
 
 function ancestryForEdit(previous: unknown, input: Record<string, PedigreePathNodeInput>) {
   const built = buildAncestryByPath(input, 4, { fillUnknown: false })
-  const prev = previous && typeof previous === 'object' ? (previous as Record<string, { name?: string; id?: string }>) : undefined
-  return preserveMatchingAncestryIds(prev, built)
+  const prev =
+    previous && typeof previous === 'object'
+      ? (previous as Record<string, { name?: string; id?: string; sex?: string; color?: string; breed?: string; netkeibaId?: string; foaled?: { year?: number } }>)
+      : undefined
+  const withIds = preserveMatchingAncestryIds(prev, built)
+  return mergeAncestryPreservingUntouched(prev, withIds, 4)
 }
 
 async function markQueueResolved(childId: string, mode: EditMode, ancestryCount: number): Promise<boolean> {

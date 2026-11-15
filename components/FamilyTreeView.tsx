@@ -38,7 +38,10 @@ function Branch({
   )
 }
 
-/** 渡された馬を根にした牝系図（データ取得は呼び出し側） */
+/**
+ * 渡された馬を根にした牝系図（データ取得は呼び出し側）。
+ * 個別ページでは根がそのページの馬なので、linkRoot={false} で自分へのリンクを外す。
+ */
 export default function FamilyTreeView({ horse, linkRoot = true }: { horse: Horse; linkRoot?: boolean }) {
   return (
     <div className="min-w-0 max-w-full overflow-x-auto">

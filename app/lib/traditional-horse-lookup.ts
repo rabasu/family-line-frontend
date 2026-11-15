@@ -343,8 +343,15 @@ export function applyOptionalHorseFields(target: Record<string, unknown>, horse:
 function assignOrDelete(target: Record<string, unknown>, key: string, value: string | undefined) {
   if (value === undefined) return
   const t = value.trim()
-  if (t) target[key] = t
-  else delete target[key]
+  if (t) {
+    target[key] = t
+    return
+  }
+  const current = target[key]
+  // 空のままのキー（"color": "" など）を消すと、触っていない差分になる
+  if (typeof current === 'string' && current.trim() === '') return
+  if (current == null || String(current).trim() === '') return
+  delete target[key]
 }
 
 const EDITABLE_STRING_KEYS = [
@@ -368,7 +375,8 @@ const EDITABLE_STRING_KEYS = [
 ] as const
 
 /**
- * 既存馬の属性を上書きする（空文字はキー削除）。
+ * 既存馬の属性を上書きする。
+ * 空文字は、もともと値があるキーだけ消す。空文字のキーはそのまま残す。
  * 母・父の id と ancestryByPath は触らない。
  */
 export function applyEditableHorseFields(target: Record<string, unknown>, horse: TraditionalOffspringInput, options?: { replaceRaceResults?: boolean }) {
@@ -454,7 +462,7 @@ export async function updateTraditionalHorseInPlace(options: { horseId: string; 
     }
   }
 
-  horses[idx] = orderTraditionalHorseKeys(next)
+  horses[idx] = preserveExistingKeyOrder(prev, next)
   data.horses = horses
   await fs.writeFile(abs, JSON.stringify(data, null, 2) + '\n', 'utf-8')
   cache = null
@@ -518,6 +526,25 @@ export function orderTraditionalHorseKeys(horse: Record<string, unknown>): Recor
   }
   for (const key of Object.keys(horse)) {
     if (!(key in out) && horse[key] !== undefined) out[key] = horse[key]
+  }
+  return out
+}
+
+/**
+ * 既存馬の更新では、もともとあったキーの位置を動かさない。
+ * importedYear などがファイルごとの位置からずれて差分になるのを防ぐ。
+ * 新しく増えたキーだけ、決まりの順で末尾に足す。
+ */
+export function preserveExistingKeyOrder(previous: Record<string, unknown>, next: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  for (const key of Object.keys(previous)) {
+    if (Object.prototype.hasOwnProperty.call(next, key) && next[key] !== undefined) out[key] = next[key]
+  }
+  for (const key of TRADITIONAL_HORSE_KEY_ORDER) {
+    if (!(key in out) && Object.prototype.hasOwnProperty.call(next, key) && next[key] !== undefined) out[key] = next[key]
+  }
+  for (const key of Object.keys(next)) {
+    if (!(key in out) && next[key] !== undefined) out[key] = next[key]
   }
   return out
 }
