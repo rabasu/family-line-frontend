@@ -1,0 +1,79 @@
+name: 在来牝系 出走馬まとめ
+
+on:
+  schedule:
+    # 毎日 06:37 JST（21:37 UTC）。当日の JRA 出馬表から在来牝系の出走馬を抽出する
+    - cron: '37 21 * * *'
+  workflow_dispatch:
+    inputs:
+      date:
+        description: '対象日 YYYY-MM-DD（空欄なら今日 JST）'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zairai-entries
+  cancel-in-progress: false
+
+jobs:
+  entries:
+    # netkeiba が GitHub ホストのランナーを弾く場合は、リポジトリ変数 ZAIRAI_RUNNER に
+    # セルフホストランナーのラベル（例: self-hosted）を設定する
+    runs-on: ${{ vars.ZAIRAI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: daily-entries
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            daily-entries
+            app/pedigree-traditional
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: daily-entries/requirements.txt
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+          if ! fc-list 2>/dev/null | grep -q "Noto Sans CJK"; then
+            sudo apt-get update -q && sudo apt-get install -y -q fonts-noto-cjk
+          fi
+
+      - name: Restore maternal-line cache
+        uses: actions/cache/restore@v4
+        with:
+          path: daily-entries/.cache
+          key: zairai-maternal-${{ github.run_id }}
+          restore-keys: zairai-maternal-
+
+      - name: Run tests
+        run: python -m unittest discover -s tests
+
+      - name: Collect entries
+        env:
+          TARGET_DATE: ${{ inputs.date }}
+        run: python -m zairai --date "$TARGET_DATE" --out out --cache .cache/maternal_lines.json
+
+      - name: Save maternal-line cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: daily-entries/.cache
+          key: zairai-maternal-${{ github.run_id }}
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zairai-entries-${{ inputs.date || github.run_id }}
+          path: daily-entries/out/
+          if-no-files-found: ignore
+          retention-days: 30
