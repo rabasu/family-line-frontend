@@ -178,12 +178,11 @@ class BlockTest(unittest.TestCase):
         client = NetkeibaClient(interval=0)
         res = mock.Mock(status_code=403)
         with mock.patch.object(client.session, "get", return_value=res) as get:
-            for _ in range(3):
-                with self.assertRaises(RuntimeError):
-                    client.get("https://db.netkeiba.com/horse/ped/1/")
+            with self.assertRaises(RuntimeError):
+                client.get("https://db.netkeiba.com/horse/ped/1/")
             with self.assertRaises(BlockedError):
                 client.get("https://db.netkeiba.com/horse/ped/2/")
-            self.assertEqual(get.call_count, 3)
+            self.assertEqual(get.call_count, 1)
 
 
 class OutputTest(unittest.TestCase):

@@ -216,7 +216,7 @@ class BlockedError(RuntimeError):
     """netkeiba にアクセスを拒否されている（403 が続いた）。"""
 
 
-BLOCK_THRESHOLD = 3
+BLOCK_THRESHOLD = 1
 
 
 class NetkeibaClient:

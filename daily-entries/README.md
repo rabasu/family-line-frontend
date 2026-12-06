@@ -38,5 +38,5 @@ python -m unittest discover -s tests
 ## netkeiba にアクセスを拒否される場合
 
 db.netkeiba.com はクラウドの IP を CloudFront で拒否することがあります（403 "Request blocked"）。
-403 が3回続くと処理を打ち切り、終了コード 2 で失敗します。
+403 を1回受けた時点で処理を打ち切り、終了コード 2 で失敗します。
 その場合はセルフホストランナー（自宅 PC など）を登録し、リポジトリ変数 `ZAIRAI_RUNNER` にそのラベル（例: `self-hosted`）を設定してください。
