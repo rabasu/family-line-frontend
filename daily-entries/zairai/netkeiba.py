@@ -212,6 +212,13 @@ def _ancestor_from_cell(td: Tag) -> Ancestor:
 # ---------------------------------------------------------------- client
 
 
+class BlockedError(RuntimeError):
+    """netkeiba にアクセスを拒否されている（403 が続いた）。"""
+
+
+BLOCK_THRESHOLD = 3
+
+
 class NetkeibaClient:
     def __init__(self, interval: float = 1.0, user_agent: str | None = None) -> None:
         self.session = requests.Session()
@@ -223,8 +230,12 @@ class NetkeibaClient:
         )
         self.interval = interval
         self._last = 0.0
+        self._forbidden: dict[str, int] = {}  # host -> 連続 403 回数
 
     def get(self, url: str, retries: int = 3) -> str:
+        host = url.split("/")[2]
+        if self._forbidden.get(host, 0) >= BLOCK_THRESHOLD:
+            raise BlockedError(f"{host} へのアクセスが拒否されています（403）")
         for attempt in range(retries):
             wait = self.interval - (time.monotonic() - self._last)
             if wait > 0:
@@ -233,8 +244,11 @@ class NetkeibaClient:
             try:
                 res = self.session.get(url, timeout=30)
                 if res.status_code == 200:
+                    self._forbidden[host] = 0
                     return decode(res.content, res.encoding)
                 log.warning("GET %s -> %s", url, res.status_code)
+                if res.status_code == 403:
+                    self._forbidden[host] = self._forbidden.get(host, 0) + 1
                 if res.status_code in (400, 403, 404):
                     break
             except requests.RequestException as e:

@@ -84,15 +84,21 @@ def full_text(date: dt.date, results: list[RaceResult]) -> str:
 
 
 def post_text(date: dt.date, results: list[RaceResult]) -> str:
-    """重賞だけを取り上げたポスト本文。"""
+    """重賞だけを取り上げたポスト本文。重賞の在来牝系出走がなければ空文字。
+
+    【11/23 在来牝系の重賞出走馬】
+    東京11R #東スポ杯2歳S
+    ⑨ニースケンス(ビユーチフルドリーマー)
+    """
     graded = [r for rs in by_course(results).values() for r in rs if r.race.is_graded]
-    lines = [f"{date_label(date)}の在来牝系出走馬"]
     if not graded:
-        lines.append("（重賞の出走はありません）")
-    for r in graded:
+        return ""
+    lines = [f"【{date.month}/{date.day} 在来牝系の重賞出走馬】"]
+    for i, r in enumerate(graded):
+        if i:
+            lines.append("")
         name = r.race.race_name or r.race.title
-        lines.append("")
-        lines.append(f"{hashtag(name)}（{r.race.course}{r.race.number}R・{r.race.grade}）")
+        lines.append(f"{r.race.course}{r.race.number}R {hashtag(name)}")
         lines.extend(format_entry(e) for e in r.entries)
     return "\n".join(lines) + "\n"
 

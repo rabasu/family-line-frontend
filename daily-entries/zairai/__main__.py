@@ -18,7 +18,7 @@ from pathlib import Path
 
 from .classify import Classifier, MaternalLineCache
 from .family_index import FamilyIndex
-from .netkeiba import NetkeibaClient
+from .netkeiba import BlockedError, NetkeibaClient
 from .output import Entry, RaceResult, by_course, full_text, post_text, x_weighted_length
 from .render import render_course
 
@@ -66,6 +66,8 @@ def run(args: argparse.Namespace) -> int:
         for race in races:
             try:
                 sh = client.shutuba(race.race_id)
+            except BlockedError:
+                raise
             except RuntimeError as e:
                 log.error("%s: %s", race.race_id, e)
                 failures += 1
@@ -78,6 +80,8 @@ def run(args: argparse.Namespace) -> int:
                     continue
                 try:
                     v = classifier.classify(runner.horse_id)
+                except BlockedError:
+                    raise
                 except RuntimeError as e:
                     log.error("%s %s: %s", race.race_id, runner.name, e)
                     failures += 1
@@ -120,7 +124,7 @@ def run(args: argparse.Namespace) -> int:
 
     print(text)
     print("----- ポスト本文 -----")
-    print(post)
+    print(post or "（重賞の在来牝系出走なし）")
     length = x_weighted_length(post)
     if length > 280:
         log.warning("ポスト本文が X の上限を超えています（%d/280）", length)
@@ -129,7 +133,11 @@ def run(args: argparse.Namespace) -> int:
     if summary:
         with open(summary, "a", encoding="utf-8") as fh:
             fh.write(f"## {date} 在来牝系出走馬\n\n")
-            fh.write(f"### ポスト本文（{length}/280）\n\n```\n{post}```\n\n")
+            fh.write(
+                f"### ポスト本文（{length}/280）\n\n```\n{post}```\n\n"
+                if post
+                else "### ポスト本文\n\n重賞の在来牝系出走なし\n\n"
+            )
             fh.write(f"### 全レース\n\n```\n{text}```\n\n")
             fh.write(f"画像: {', '.join(p.name for p in images) or 'なし'}（Artifacts からダウンロード）\n")
 
@@ -147,7 +155,11 @@ def main(argv: list[str] | None = None) -> int:
         level=logging.DEBUG if args.verbose else logging.INFO,
         format="%(levelname)s %(message)s",
     )
-    return run(args)
+    try:
+        return run(args)
+    except BlockedError as e:
+        log.error("%s。この実行環境の IP が netkeiba に拒否されている可能性があります", e)
+        return 2
 
 
 if __name__ == "__main__":

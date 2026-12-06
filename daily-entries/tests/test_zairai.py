@@ -169,6 +169,23 @@ class ClassifyTest(unittest.TestCase):
             self.assertEqual(fake2.calls, ["r2"])
 
 
+class BlockTest(unittest.TestCase):
+    def test_stops_after_repeated_403(self):
+        from unittest import mock
+
+        from zairai.netkeiba import BlockedError, NetkeibaClient
+
+        client = NetkeibaClient(interval=0)
+        res = mock.Mock(status_code=403)
+        with mock.patch.object(client.session, "get", return_value=res) as get:
+            for _ in range(3):
+                with self.assertRaises(RuntimeError):
+                    client.get("https://db.netkeiba.com/horse/ped/1/")
+            with self.assertRaises(BlockedError):
+                client.get("https://db.netkeiba.com/horse/ped/2/")
+            self.assertEqual(get.call_count, 3)
+
+
 class OutputTest(unittest.TestCase):
     def setUp(self):
         self.date = dt.date(2026, 12, 6)
@@ -193,8 +210,8 @@ class OutputTest(unittest.TestCase):
 
     def test_post_text(self):
         post = post_text(self.date, self.results)
-        self.assertIn("#チャンピオンズC（中京11R・GI）\n⑤テストホース(星友)", post)
-        self.assertNotIn("未勝利", post)
+        self.assertEqual(post, "【12/6 在来牝系の重賞出走馬】\n中京11R #チャンピオンズC\n⑤テストホース(星友)\n")
+        self.assertEqual(post_text(self.date, self.results[1:]), "")
         self.assertEqual(hashtag("京王杯2歳S"), "#京王杯2歳S")
         self.assertEqual(hashtag("カペラS・ステークス"), "#カペラSステークス")
 

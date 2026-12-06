@@ -19,7 +19,7 @@ GitHub Actions（`.github/workflows/zairai-entries.yml`）で毎朝 06:37 JST �
 | --- | --- |
 | `N_競馬場.png` | 競馬場ごとの画像 |
 | `entries.txt` | 全レース（例: `東京1R 3歳未勝利` / `②トウカイテイオー(星友)`） |
-| `post.txt` | ポスト本文。重賞のみ、レース名をハッシュタグ化 |
+| `post.txt` | ポスト本文（重賞のみ。在来牝系の重賞出走がなければ空） |
 | `details.json` | 全出走馬の判定結果（デバッグ用） |
 
 Actions の実行結果ページの Summary に本文が、Artifacts に画像が出ます。
@@ -34,3 +34,9 @@ python -m unittest discover -s tests
 ```
 
 画像には日本語フォント（Noto Sans CJK など）が必要です。`ZAIRAI_FONT_REGULAR` / `ZAIRAI_FONT_BOLD` でパスを指定できます。
+
+## netkeiba にアクセスを拒否される場合
+
+db.netkeiba.com はクラウドの IP を CloudFront で拒否することがあります（403 "Request blocked"）。
+403 が3回続くと処理を打ち切り、終了コード 2 で失敗します。
+その場合はセルフホストランナー（自宅 PC など）を登録し、リポジトリ変数 `ZAIRAI_RUNNER` にそのラベル（例: `self-hosted`）を設定してください。
